@@ -109,34 +109,20 @@ sync state — `.metabind/state.json` and `metabind.resolved` — is gitignored,
 so nothing in it addresses our project.
 
 One command turns it into a project in your organization (`metabind` CLI,
-0.9.0 or newer, run from this directory):
+0.10.17 or newer, run from the `retail/` directory):
 
 ```sh
-metabind install --dir . --yes
+metabind install --dir mcp --org <org-id>
 ```
 
-This creates a new project in your organization, with fresh ids for
-everything in the tree. `--yes` consents to what the tree declares — the
-secrets and outbound calls above; `metabind inspect --dir .` shows the same
-before anything is created. Everything lands as drafts: the project doesn't
-work until the secrets are bound, and nothing serves traffic until you
-publish.
-
-`install` creates a project only when the CLI has no project bound. If
-`metabind use --project` has already scoped it to one — after installing the
-other demo, say — install writes this tree into *that* project instead, as
-drafts alongside whatever is already there, and the name in the tree is
-ignored. `metabind status` reports the active scope; release it first if it
-names a project you don't want to install into:
-
-```sh
-metabind use --clear
-metabind use --org <org-id>
-```
-
-`use --clear` wipes the organization along with the project, which is why the
-org is set again after it — setting the org alone does not release a bound
-project.
+This always creates a new project, with fresh ids for everything in the tree,
+whatever the CLI was pointed at before. It asks you to approve what the tree
+declares — the secrets and outbound calls above — before it creates anything;
+scripts and agents pass `--yes`, and `metabind inspect --dir mcp` prints the
+same list offline. `install` also applies the project settings and thumbnail,
+turns this directory into a checkout of the new project, and points the CLI at
+it. Everything lands as drafts: the project doesn't work until the secrets are
+bound, and nothing serves traffic until you publish.
 
 The start-to-finish walkthrough — CLI setup, secrets, publishing, the
 project thumbnail, and running the iOS and Android apps — is
@@ -146,13 +132,8 @@ itself, see [Install and Sign In](https://docs.metabind.ai/cli/install).
 ## Edit and push
 
 After install, the copy of this project on the server is the source of
-truth. Make this directory a checkout of it once:
-
-```sh
-metabind sync repair --org <org-id> --project <project-id>
-```
-
-Then the loop:
+truth, and `install` has already made this directory a checkout of it. Run the
+loop from this directory:
 
 1. Edit the source — a card in `components/view/`, a handler in
    `components/data/`, the system prompt in `agent/`.

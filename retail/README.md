@@ -63,7 +63,7 @@ exactly what it reaches and how to point it at your own catalogue instead.
 
 - A Metabind account and organization — sign up at
   [metabind.ai/signup](https://www.metabind.ai/signup).
-- The `metabind` CLI, 0.9.0 or newer:
+- The `metabind` CLI, 0.10.17 or newer:
 
   ```sh
   brew install metabindai/tap/metabind
@@ -81,79 +81,71 @@ exactly what it reaches and how to point it at your own catalogue instead.
 
 ## Part 1 — install the MCP project
 
-Run these from this directory (`retail/`).
+Run these from this directory (`retail/`). Seven `metabind` commands
+install the project, bind its secrets, and mint the key the apps use.
 
 1. Sign up at [metabind.ai](https://www.metabind.ai/signup) if you haven't
    already — that creates your account and organization. Then sign in to the
-   CLI and pick the organization to install into:
+   CLI and look up your organization's id:
 
    ```sh
    metabind auth login
    metabind org list
-   metabind use --clear
-   metabind use --org <org-id>
    ```
 
-   `use --clear` matters if you have used the CLI before. `install` in
-   step 3 creates a project only when none is bound, and installs into the
-   bound one otherwise — after the Finance demo, for instance. Setting the org
-   alone does not release a project bound earlier; `metabind status` shows
-   the active scope.
-
-2. See what the tree declares before creating anything:
+2. Install the project into that organization:
 
    ```sh
-   metabind inspect --dir mcp
+   metabind install --dir mcp --org <org-id>
    ```
 
    Unlike Finance, Retail declares secrets and outbound calls — it reads a
-   hosted catalogue. `inspect` shows you exactly what, and `install` asks for
-   the same consent (`--yes`) before creating anything.
+   hosted catalogue. Before it creates anything, `install` lists exactly
+   what the tree asks for and asks you to approve it; answer `y`. (Scripts and
+   agents have no one to ask: read the same list offline with
+   `metabind inspect --dir mcp`, then pass `--yes`.)
 
-3. Install:
+   `install` always creates a new project, whatever the CLI was pointed at
+   before. It mints fresh ids for everything it creates, applies the project
+   settings and thumbnail from the tree, records where the tree came from,
+   turns `mcp/` into a checkout of the new project, and points the CLI at the
+   new organization and project, so the commands below need no flags. It
+   creates drafts only — nothing serves traffic until you publish.
+   `metabind status` shows the organization and project ids that Part 2 asks
+   for. `install` also rewrites some files under `mcp/` to match what the
+   server stored, so `git status` lists them as modified; that's expected.
 
-   ```sh
-   metabind install --dir mcp --name "Oak & Ivory" --yes
-   ```
-
-   `install` mints fresh ids for everything it creates, records where the
-   tree came from, and creates drafts only — nothing serves traffic until you
-   publish. Copy the project id it prints.
-
-4. Scope the CLI to the new project:
-
-   ```sh
-   metabind use --project <project-id>
-   ```
-
-5. Bind the catalogue key — the shared, read-only key committed in
+3. Bind the secrets the tree declares, taking the values from your
+   environment. `METABIND_API_KEY` is the shared, read-only key committed in
    [the MCP project's secrets table](mcp/README.md#secrets-this-project-needs).
    It's published on purpose: the same for everyone, granting nothing beyond
    reading the public demo catalogue. Copy the value from there:
 
    ```sh
-   metabind env set METABIND_API_KEY=<shared-catalogue-key>
+   export METABIND_API_KEY=<shared-catalogue-key>
+   export GEMINI_API_KEY=<your-gemini-key>   # optional
+   metabind env set --from-env --dir mcp
    ```
 
-6. Optionally, bind your own Gemini key for image generation:
+   `GEMINI_API_KEY` is your own paid key, for image generation. Room designs
+   are what make the demo feel alive, but every one is a paid image
+   generation. Leave it unset and `env set` reports it as skipped; the rest of
+   the assistant still works — product search, comparison, specs, and
+   selection are all catalogue-driven.
 
-   ```sh
-   echo $GEMINI_API_KEY | metabind env set GEMINI_API_KEY --value-stdin
-   ```
-
-   Room designs are what make the demo feel alive, but every one is a paid
-   image generation. Leave this unbound and the rest of the assistant still
-   works — product search, comparison, specs, and selection are all
-   catalogue-driven.
-
-7. Set the agent's LLM key, and publish:
+4. Set the agent's LLM key:
 
    ```sh
    echo $ANTHROPIC_API_KEY | metabind agent set --provider anthropic --api-key-stdin
+   ```
+
+5. Publish:
+
+   ```sh
    metabind publish
    ```
 
-8. Mint the API key the app signs in with:
+6. Mint the API key the app signs in with:
 
    ```sh
    metabind api-key create --name "Oak & Ivory"
@@ -162,36 +154,9 @@ Run these from this directory (`retail/`).
    Copy the value now — it is shown once, at creation. One Metabind API key
    authenticates both the Agent proxy and the MCP server.
 
-9. Optionally, apply the project settings and thumbnail. `install` creates
-   the components and tools; the settings in `mcp/metabind.jsonc` — MCP
-   instructions, agent system prompt, platforms — are applied by `push`:
-
-   ```sh
-   metabind asset upload mcp/assets/files/project-thumbnail.png
-   metabind sync repair --out mcp --org <org-id> --project <project-id>
-   metabind push --out mcp
-   metabind project get <project-id>
-   metabind project update <project-id> \
-     --data '{"settings":{"thumbnailUrl":"<url from asset upload>"}}'
-   metabind publish
-   ```
-
-   `push` rewrites the tool drafts, so publish once more to release them.
-
-   The `project get` is not decoration. `project update` refuses to write an
-   entity the CLI has not read recently, so that it can tell the project
-   hasn't moved underneath you:
-
-   ```
-   CONFLICT: Refusing project update <project-id>: no recent read recorded.
-   ```
-
-   A project you just installed has never been read, so the first update
-   trips this without it.
-
 > [!NOTE]
-> Configure the client with the org and project ids that `install` printed —
-> the stable internal ids, not the organization slug.
+> Configure the client with the org and project ids that `metabind status`
+> prints — the stable internal ids, not the organization slug.
 
 ## Part 2 — run the iOS app
 
